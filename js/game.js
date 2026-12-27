@@ -12,6 +12,7 @@ const RIDES = [
   {id:'bumper',   name:'碰碰车',   emo:'🚗', type:'game', cost:800,  ds:'别让车撞到中心'},
   {id:'pinball', name:'打弹珠',   emo:'🔮', type:'game', cost:1000, ds:'弹珠机！挡板弹钢珠撞得分'},
   {id:'pusher',  name:'推币机',   emo:'🪙', type:'game', cost:1500, ds:'投币推币，掉下来都是你的'},
+  {id:'fruit',   name:'水果机',   emo:'🍎', type:'game', cost:2500, ds:'经典玛丽机，跑灯押水果赢大奖'},
   {id:'ferris',   name:'摩天轮',   emo:'🎡', type:'ride', cost:1200, price:30,  joy:70,  anim:'anim-spin',   ds:'登高看夜景烟花'},
   {id:'coaster',  name:'过山车',   emo:'🎢', type:'ride', cost:2000, price:50,  joy:130, anim:'anim-bounce', ds:'尖叫着俯冲而下'},
   {id:'pirate',   name:'海盗船',   emo:'🚢', type:'ride', cost:3200, price:70,  joy:190, anim:'anim-swing',  ds:'荡到最高点'},
@@ -24,7 +25,7 @@ const ACHS = [
   {id:'p50',  name:'常客：游玩 50 次',       test:s=>s.plays>=50,   reward:300},
   {id:'p200', name:'嘉年华达人：游玩 200 次', test:s=>s.plays>=200,  reward:1000},
   {id:'u6',   name:'扩建：解锁 6 个设备',     test:s=>Object.keys(s.unlocked).length>=6,  reward:300},
-  {id:'u12',  name:'全园开放：解锁全部 14 个设备', test:s=>Object.keys(s.unlocked).length>=14, reward:2000},
+  {id:'u12',  name:'全园开放：解锁全部 15 个设备', test:s=>Object.keys(s.unlocked).length>=15, reward:2000},
   {id:'j500', name:'欢乐源泉：欢乐值达 500',  test:s=>s.joy>=500,    reward:300},
   {id:'j3000',name:'欢乐之王：欢乐值达 3000', test:s=>s.joy>=3000,   reward:1200},
   {id:'e3000',name:'小富翁：累计赚 3000 金币', test:s=>s.earned>=3000, reward:500},
@@ -80,7 +81,7 @@ function renderStats(){
   $('#st-coins').textContent = '🪙 ' + S.coins;
   $('#st-joy').textContent = '💖 欢乐 ' + S.joy;
   $('#st-lv').textContent = '⭐ Lv.' + level();
-  $('#st-open').textContent = '🎪 已开放 ' + Object.keys(S.unlocked).length + '/14';
+  $('#st-open').textContent = '🎪 已开放 ' + Object.keys(S.unlocked).length + '/15';
 }
 function renderGrid(){
   $('#grid').innerHTML = RIDES.map(r => {
@@ -563,6 +564,119 @@ GAMES.pusher = r => {
   }
   draw(96);
   every(16, step);
+};
+GAMES.fruit = r => {
+  /* 经典水果机（玛丽机）：外圈24格跑灯，押8种图案，停在哪赔哪。 */
+  const SYMS = [
+    {id:'bar',   emo:'BAR', mult:100, label:'BAR'},
+    {id:'seven', emo:'77',  mult:40,  label:'77'},
+    {id:'melon', emo:'🍉',  mult:30,  label:'西瓜'},
+    {id:'star',  emo:'⭐⭐', mult:20,  label:'双星'},
+    {id:'bell',  emo:'🔔',  mult:20,  label:'铃铛'},
+    {id:'mango', emo:'🥭',  mult:15,  label:'芒果'},
+    {id:'orange',emo:'🍊',  mult:10,  label:'橙子'},
+    {id:'apple', emo:'🍎',  mult:5,   label:'苹果'},
+  ];
+  const byId = {}; SYMS.forEach(s => byId[s.id] = s);
+  /* 外圈顺序（顺时针）：上排7 + 右排5 + 下排7(右→左) + 左排5(下→上) */
+  const ring = [
+    {s:'orange'},{s:'bell'},{s:'bar',m:50},{s:'bar',m:100},{s:'bar',m:25},{s:'apple'},{s:'mango'},
+    {s:'melon'},{s:'melon'},{once:1},{s:'apple'},{s:'orange'},
+    {s:'orange'},{s:'bell'},{s:'seven'},{s:'seven'},{s:'apple'},{s:'mango'},{s:'mango'},
+    {s:'star'},{s:'star'},{once:1},{s:'apple'},{s:'bell'},
+  ];
+  /* 格子在 7x7 网格中的位置 */
+  const pos = [];
+  for (let i = 0; i < 7; i++) pos.push([1, i + 1]);
+  for (let i = 0; i < 5; i++) pos.push([i + 2, 7]);
+  for (let i = 0; i < 7; i++) pos.push([7, 7 - i]);
+  for (let i = 0; i < 5; i++) pos.push([6 - i, 1]);
+  const st = $('#p-stage');
+  st.innerHTML = '<div class="fruitgrid">' +
+    '<div class="fcenter"><div style="font-size:52px">🧧🐢</div>' +
+    '<div style="font-weight:700;letter-spacing:2px">财神到 · 水果机</div>' +
+    '<div id="f-win" style="font-size:15px;min-height:22px"></div></div>' +
+    ring.map((c, i) => {
+      const label = c.once ? '<span style="font-size:13px;font-weight:700;color:#1565c0">ONCE<br>MORE</span>'
+        : byId[c.s].emo + '<small>×' + (c.m || byId[c.s].mult) + '</small>';
+      return '<div class="fcell" id="fc' + i + '" style="grid-row:' + pos[i][0] +
+             ';grid-column:' + pos[i][1] + '">' + label + '</div>';
+    }).join('') + '</div>' +
+    '<div class="betrow">' + SYMS.map(s =>
+      '<button class="betbtn" data-bet="' + s.id + '">' + s.emo +
+      '<small>×' + s.mult + ' · 押<span id="bet-' + s.id + '">0</span></small></button>').join('') +
+    '</div>';
+  let bets = {}, betUnit = 1, spinning = false, cur = 3;
+  const totalBet = () => Object.values(bets).reduce((a, b) => a + b, 0);
+  function refresh(){
+    SYMS.forEach(s => { const el = $('#bet-' + s.id); if (el) el.textContent = bets[s.id] || 0; });
+    hud('<span>🪙 金币 <b>' + S.coins + '</b></span><span>总押注 <b>' + totalBet() + '</b></span>' +
+        '<span>单注 <b>' + betUnit + '</b></span>');
+  }
+  function light(i){
+    ring.forEach((_, j) => { const el = $('#fc' + j); if (el) el.classList.toggle('on', j === i); });
+    cur = i;
+  }
+  hud(''); refresh(); light(cur);
+  msg('点下方图案押注（押中停灯图案按倍率赔付），押好点「开始跑灯」！');
+  st.querySelectorAll('[data-bet]').forEach(b => b.onclick = () => {
+    if (spinning) return;
+    if (S.coins < betUnit){ toast('金币不够啦，先去别的小游戏赚一点'); beep(220, .2); return; }
+    S.coins -= betUnit; bets[b.dataset.bet] = (bets[b.dataset.bet] || 0) + betUnit;
+    save(); renderStats(); refresh(); beep(880, .05);
+  });
+  $('#p-actions').innerHTML =
+    '<button class="btn" id="f-start">▶ 开始跑灯</button> ' +
+    '<button class="btn alt" id="f-unit">单注×1</button> ' +
+    '<button class="btn alt" id="f-cancel">取消押注</button> ' +
+    '<button class="btn alt" id="p-close">返回园区</button>';
+  $('#p-close').onclick = () => { if (!spinning) closePanel(); };
+  $('#f-unit').onclick = () => { betUnit = betUnit === 1 ? 5 : betUnit === 5 ? 10 : 1;
+    $('#f-unit').textContent = '单注×' + betUnit; refresh(); };
+  $('#f-cancel').onclick = () => {
+    if (spinning || !totalBet()) return;
+    S.coins += totalBet(); bets = {}; save(); renderStats(); refresh(); msg('押注已退回');
+  };
+  $('#f-start').onclick = () => {
+    if (spinning) return;
+    if (!totalBet()){ msg('先点下方图案押注，再开始跑灯哦'); return; }
+    spinning = true; S.plays++; save();
+    $('#f-win').textContent = '';
+    const steps = 24 * 3 + Math.floor(Math.random() * 24);
+    let done = 0, delay = 42;
+    const tick = () => {
+      light((cur + 1) % 24); beep(700 + (done % 8) * 40, .03); done++;
+      if (done >= steps){ settle(); return; }
+      if (done > steps - 14) delay += 26;         /* 末段减速 */
+      later(delay, tick);
+    };
+    tick();
+  };
+  function settle(){
+    const cell = ring[cur];
+    if (cell.once){
+      msg('🎉 ONCE MORE！免费再跑一圈，押注保留！'); beep(1175, .25);
+      $('#f-win').textContent = 'ONCE MORE!';
+      spinning = false;
+      later(700, () => { if (!spinning && totalBet()) $('#f-start').click(); });
+      return;
+    }
+    const sym = byId[cell.s], mult = cell.m || sym.mult;
+    const win = (bets[cell.s] || 0) * mult;
+    if (win > 0){
+      gain(win, Math.ceil(win / 10));
+      if (win > (S.best[r.id] || 0)) S.best[r.id] = win;
+      save(); renderAll();
+      msg('🎉 停在' + sym.label + ' ×' + mult + '，赢了 ' + win + ' 金币！');
+      $('#f-win').textContent = '+' + win + ' 🪙';
+      beep(1046, .2); later(160, () => beep(1318, .3));
+    } else {
+      msg('停在' + sym.label + '，没押中……再接再厉！');
+      $('#f-win').textContent = sym.emo;
+      beep(300, .2);
+    }
+    bets = {}; spinning = false; refresh();
+  }
 };
 /* ---------- 启动 / 离线收益 ---------- */
 function init(){
