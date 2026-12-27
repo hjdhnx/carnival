@@ -1,0 +1,7 @@
+module/.keys/
+module/build/
+module/src/main/assets/game.html
+module/src/main/assets/module-icon.png
+vodplus-sdk/dist/*.jar
+vodplus-sdk/tools/*.jar
+vodplus-sdk/dist/wrapper/*.jar

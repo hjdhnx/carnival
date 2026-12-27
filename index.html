@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>嘉年华</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <img class="banner" id="banner" alt="嘉年华游乐园">
+  <h1>🎪 嘉年华 🎡</h1>
+  <p class="sub">玩小游戏赚金币，解锁更多设备，集齐奖品收藏架！</p>
+  <div class="stats">
+    <span class="stat" id="st-coins">🪙 0</span>
+    <span class="stat" id="st-joy">💖 欢乐 0</span>
+    <span class="stat" id="st-lv">⭐ Lv.1</span>
+    <span class="stat" id="st-open">🎪 已开放 3/12</span>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="sec"><h2>🧸 奖品收藏架</h2><div class="shelf" id="shelf"></div></div>
+  <div class="sec"><h2>🏆 成就</h2><div id="ach"></div></div>
+  <p class="foot">离线时园区也会赚门票钱哦 · <a href="#" id="reset" style="color:#ffd166">清空存档</a></p>
+</div>
+<div id="overlay">
+  <div class="panel">
+    <h2 id="p-title"></h2>
+    <div class="hud" id="p-hud"></div>
+    <div class="stage" id="p-stage"></div>
+    <div class="msg" id="p-msg"></div>
+    <div id="p-actions"></div>
+  </div>
+</div>
+<script src="js/banner.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
