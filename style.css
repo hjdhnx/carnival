@@ -59,3 +59,5 @@ h1{text-align:center;margin:10px 0 2px;font-size:30px;letter-spacing:4px;text-sh
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(80px);background:rgba(20,8,45,.95);border:1px solid #ffd166;color:#ffe9a8;padding:11px 20px;border-radius:999px;font-size:15px;z-index:99;transition:transform .3s;max-width:92vw;text-align:center}
 #toast.on{transform:translateX(-50%) translateY(0)}
 .foot{text-align:center;margin-top:18px;opacity:.75;font-size:13px}
+
+.gamecanvas{width:100%;display:block;border-radius:16px;touch-action:none;background:linear-gradient(180deg,#2b1458,#1c0b40)}

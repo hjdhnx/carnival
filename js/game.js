@@ -10,6 +10,8 @@ const RIDES = [
   {id:'claw',     name:'抓娃娃',   emo:'🧸', type:'game', cost:300,  ds:'抓到娃娃进收藏架'},
   {id:'basket',   name:'投篮',     emo:'🏀', type:'game', cost:500,  ds:'看准时机投进篮筐'},
   {id:'bumper',   name:'碰碰车',   emo:'🚗', type:'game', cost:800,  ds:'别让车撞到中心'},
+  {id:'pinball', name:'打弹珠',   emo:'🔮', type:'game', cost:1000, ds:'弹珠机！挡板弹钢珠撞得分'},
+  {id:'pusher',  name:'推币机',   emo:'🪙', type:'game', cost:1500, ds:'投币推币，掉下来都是你的'},
   {id:'ferris',   name:'摩天轮',   emo:'🎡', type:'ride', cost:1200, price:30,  joy:70,  anim:'anim-spin',   ds:'登高看夜景烟花'},
   {id:'coaster',  name:'过山车',   emo:'🎢', type:'ride', cost:2000, price:50,  joy:130, anim:'anim-bounce', ds:'尖叫着俯冲而下'},
   {id:'pirate',   name:'海盗船',   emo:'🚢', type:'ride', cost:3200, price:70,  joy:190, anim:'anim-swing',  ds:'荡到最高点'},
@@ -22,7 +24,7 @@ const ACHS = [
   {id:'p50',  name:'常客：游玩 50 次',       test:s=>s.plays>=50,   reward:300},
   {id:'p200', name:'嘉年华达人：游玩 200 次', test:s=>s.plays>=200,  reward:1000},
   {id:'u6',   name:'扩建：解锁 6 个设备',     test:s=>Object.keys(s.unlocked).length>=6,  reward:300},
-  {id:'u12',  name:'全园开放：解锁全部 12 个设备', test:s=>Object.keys(s.unlocked).length>=12, reward:2000},
+  {id:'u12',  name:'全园开放：解锁全部 14 个设备', test:s=>Object.keys(s.unlocked).length>=14, reward:2000},
   {id:'j500', name:'欢乐源泉：欢乐值达 500',  test:s=>s.joy>=500,    reward:300},
   {id:'j3000',name:'欢乐之王：欢乐值达 3000', test:s=>s.joy>=3000,   reward:1200},
   {id:'e3000',name:'小富翁：累计赚 3000 金币', test:s=>s.earned>=3000, reward:500},
@@ -78,7 +80,7 @@ function renderStats(){
   $('#st-coins').textContent = '🪙 ' + S.coins;
   $('#st-joy').textContent = '💖 欢乐 ' + S.joy;
   $('#st-lv').textContent = '⭐ Lv.' + level();
-  $('#st-open').textContent = '🎪 已开放 ' + Object.keys(S.unlocked).length + '/12';
+  $('#st-open').textContent = '🎪 已开放 ' + Object.keys(S.unlocked).length + '/14';
 }
 function renderGrid(){
   $('#grid').innerHTML = RIDES.map(r => {
@@ -345,6 +347,222 @@ GAMES.bumper = r => {
   });
   every(1000, () => { time--; const el = $('#h-t'); if (el) el.textContent = time;
     if (time <= 0){ clearTimers(); finish(r, score, score * 3 + 20, score + 5, ' 守住了中心！'); } });
+};
+GAMES.pinball = r => {
+  const st = $('#p-stage');
+  st.innerHTML = '<canvas class="gamecanvas" id="pb" width="360" height="440"></canvas>';
+  const cv = $('#pb'), ctx = cv.getContext('2d');
+  const W = 360, H = 440;
+  let score = 0, balls = 3, ball = null, flipL = 0, flipR = 0, over = false;
+  const bumpers = [
+    {x:90,y:110,r:17,c:'#ff5fa2'},{x:180,y:80,r:17,c:'#ffd166'},{x:270,y:110,r:17,c:'#4dd0e1'},
+    {x:130,y:200,r:15,c:'#8affc1'},{x:230,y:200,r:15,c:'#c39bff'}];
+  const pegs = [];
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++)
+    pegs.push({x:60 + i * 60 + (j % 2) * 22, y:150 + j * 62, r:4});
+  const stars = [{x:60,y:300},{x:180,y:270},{x:300,y:300}];
+  hud('<span>得分 <b id="h-s">0</b></span><span>钢珠 <b id="h-b">3</b></span>');
+  msg('点屏幕左/右半边抬挡板，别让钢珠掉下去！撞圆挡板 +10，星星 +50');
+  $('#p-actions').innerHTML =
+    '<button class="btn" id="pb-l">◀ 左挡板</button> <button class="btn" id="pb-r">右挡板 ▶</button> ' +
+    '<button class="btn alt" id="p-close">返回园区</button>';
+  $('#p-close').onclick = closePanel;
+  const hold = (id, set) => { const el = $(id);
+    el.onpointerdown = e => { e.preventDefault(); set(1); };
+    el.onpointerup = el.onpointerleave = () => set(0); };
+  hold('#pb-l', v => flipL = v); hold('#pb-r', v => flipR = v);
+  cv.onpointerdown = e => { const rect = cv.getBoundingClientRect();
+    if ((e.clientX - rect.left) / rect.width < .5) flipL = 1; else flipR = 1; };
+  cv.onpointerup = cv.onpointerleave = () => { flipL = 0; flipR = 0; };
+  function launch(){
+    ball = {x:180 + (Math.random() * 60 - 30), y:36, vx:Math.random() * 4 - 2, vy:1, r:9};
+    msg('🔮 钢珠发射！');
+  }
+  function segDist(px, py, x1, y1, x2, y2){
+    const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy;
+    let t = L2 ? ((px - x1) * dx + (py - y1) * dy) / L2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const cx = x1 + t * dx, cy = y1 + t * dy;
+    return {d:Math.hypot(px - cx, py - cy), cx, cy};
+  }
+  function flipper(pivotX, dir, active){
+    const ang = (active ? -32 : 26) * Math.PI / 180 * dir;
+    return {x1:pivotX, y1:392, x2:pivotX + Math.cos(ang) * 54 * dir, y2:392 + Math.sin(ang) * 54};
+  }
+  function step(){
+    if (over) return;
+    if (ball){
+      ball.vy += .22; ball.x += ball.vx; ball.y += ball.vy;
+      if (ball.x < 14 + ball.r){ ball.x = 14 + ball.r; ball.vx = Math.abs(ball.vx) * .85; }
+      if (ball.x > W - 14 - ball.r){ ball.x = W - 14 - ball.r; ball.vx = -Math.abs(ball.vx) * .85; }
+      if (ball.y < 14 + ball.r){ ball.y = 14 + ball.r; ball.vy = Math.abs(ball.vy) * .85; }
+      for (const b of bumpers){
+        const d = Math.hypot(ball.x - b.x, ball.y - b.y);
+        if (d < b.r + ball.r && d > 0){
+          const nx = (ball.x - b.x) / d, ny = (ball.y - b.y) / d;
+          ball.x = b.x + nx * (b.r + ball.r); ball.y = b.y + ny * (b.r + ball.r);
+          ball.vx = nx * 5.2; ball.vy = ny * 5.2 - .6;
+          score += 10; $('#h-s').textContent = score; beep(920, .07); b.flash = 6;
+        }
+      }
+      for (const p of pegs){
+        const d = Math.hypot(ball.x - p.x, ball.y - p.y);
+        if (d < p.r + ball.r && d > 0){
+          const nx = (ball.x - p.x) / d, ny = (ball.y - p.y) / d;
+          ball.x = p.x + nx * (p.r + ball.r); ball.y = p.y + ny * (p.r + ball.r);
+          const dot = ball.vx * nx + ball.vy * ny;
+          ball.vx = (ball.vx - 2 * dot * nx) * .8; ball.vy = (ball.vy - 2 * dot * ny) * .8;
+        }
+      }
+      for (const s of stars){
+        if (!s.got && Math.hypot(ball.x - s.x, ball.y - s.y) < 20){
+          s.got = 1; score += 50; $('#h-s').textContent = score; beep(1318, .15);
+          msg('⭐ 撞到星星 +50！');
+        }
+      }
+      const fl = flipper(112, 1, flipL), fr = flipper(248, -1, flipR);
+      for (const [f, active, dir] of [[fl, flipL, 1], [fr, flipR, -1]]){
+        const hit = segDist(ball.x, ball.y, f.x1, f.y1, f.x2, f.y2);
+        if (hit.d < ball.r + 6){
+          ball.y = hit.cy - ball.r - 6;
+          if (active){ ball.vy = -9.5; ball.vx = dir * (2.5 + Math.random() * 2); beep(660, .08); }
+          else { ball.vy = Math.min(ball.vy, 1.2); ball.vx += dir * .14; }
+        }
+      }
+      /* 斜坡挡墙把球导向挡板 */
+      if (ball.y > 350 && ball.x < 104 && ball.vy > 0){ ball.vx += .35; }
+      if (ball.y > 350 && ball.x > 256 && ball.vy > 0){ ball.vx -= .35; }
+      if (ball.y > H + 16){
+        ball = null; balls--; const el = $('#h-b'); if (el) el.textContent = balls;
+        beep(240, .25);
+        if (balls > 0){ msg('😅 钢珠掉了，还剩 ' + balls + ' 颗'); later(800, launch); }
+        else { over = true; draw();
+          finish(r, score, Math.floor(score / 5), Math.floor(score / 10)); return; }
+      }
+    }
+    draw();
+  }
+  function draw(){
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 4;
+    ctx.strokeRect(12, 12, W - 24, H - 24);
+    for (const b of bumpers){
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r + (b.flash ? 3 : 0), 0, 7);
+      ctx.fillStyle = b.flash ? '#ffffff' : b.c; ctx.fill();
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r * .45, 0, 7); ctx.fillStyle = '#fff'; ctx.fill();
+      if (b.flash) b.flash--;
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.7)';
+    for (const p of pegs){ ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); }
+    ctx.font = '26px serif'; ctx.textAlign = 'center';
+    for (const s of stars) if (!s.got) ctx.fillText('⭐', s.x, s.y + 9);
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    for (const f of [flipper(112, 1, flipL), flipper(248, -1, flipR)]){
+      ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.25)';
+    ctx.beginPath(); ctx.moveTo(14, 340); ctx.lineTo(104, 392); ctx.lineTo(14, 392); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(W - 14, 340); ctx.lineTo(256, 392); ctx.lineTo(W - 14, 392); ctx.fill();
+    if (ball){
+      const g = ctx.createRadialGradient(ball.x - 3, ball.y - 3, 1, ball.x, ball.y, ball.r);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#8a93a6');
+      ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, 7); ctx.fillStyle = g; ctx.fill();
+    }
+  }
+  launch(); draw();
+  every(16, step);
+};
+GAMES.pusher = r => {
+  const st = $('#p-stage');
+  st.innerHTML = '<canvas class="gamecanvas" id="cp" width="360" height="400"></canvas>';
+  const cv = $('#cp'), ctx = cv.getContext('2d');
+  const W = 360, EDGE = 362;
+  let tokens = 20, fallen = 0, reward = 0, over = false, lastDrop = 0, t = 0;
+  const coins = [];
+  for (let row = 0; row < 7; row++)
+    for (let i = 0; i < 9; i++){
+      const kind = Math.random() < .05 ? 'gem' : Math.random() < .16 ? 'star' : 'coin';
+      coins.push({x:38 + i * 36 + (row % 2) * 14 + Math.random() * 6,
+                  y:168 + row * 27, vx:0, vy:0, r:13, kind});
+    }
+  hud('<span>投币 <b id="h-n">20</b></span><span>掉落 <b id="h-s">0</b></span><span>奖励 <b id="h-r">0</b> 🪙</span>');
+  msg('点台面上方位置投币，推板会把币往前推，掉下边缘的都归你！🌟值5倍，💎有奖品');
+  $('#p-actions').innerHTML =
+    '<button class="btn" id="cp-end">结束结算</button> ' +
+    '<button class="btn alt" id="p-close">返回园区</button>';
+  $('#p-close').onclick = closePanel;
+  function end(){
+    if (over) return; over = true; clearTimers();
+    finish(r, fallen, reward, Math.ceil(fallen / 2));
+  }
+  $('#cp-end').onclick = end;
+  cv.onpointerdown = e => {
+    if (over || tokens <= 0) return;
+    const rect = cv.getBoundingClientRect();
+    const x = Math.max(26, Math.min(W - 26, (e.clientX - rect.left) / rect.width * W));
+    tokens--; lastDrop = t; $('#h-n').textContent = tokens;
+    coins.push({x, y:104, vx:0, vy:1.6, r:13, kind:'coin', fresh:1});
+    beep(1180, .06);
+    if (tokens === 0) msg('币投完啦，等推板把它们推下去……');
+  };
+  function step(){
+    if (over) return;
+    t++;
+    const pusherY = 96 + Math.sin(t / 38) * 30; /* 推板前后往返 */
+    for (const c of coins){
+      c.x += c.vx; c.y += c.vy; c.vx *= .86; c.vy *= .86;
+      if (c.x < 16 + c.r){ c.x = 16 + c.r; c.vx = Math.abs(c.vx); }
+      if (c.x > W - 16 - c.r){ c.x = W - 16 - c.r; c.vx = -Math.abs(c.vx); }
+      if (c.y - c.r < pusherY + 16 && c.y > pusherY - 10){
+        c.y = pusherY + 16 + c.r; c.vy = Math.max(c.vy, 1.5);
+      }
+    }
+    for (let iter = 0; iter < 2; iter++)
+      for (let i = 0; i < coins.length; i++)
+        for (let j = i + 1; j < coins.length; j++){
+          const a = coins[i], b = coins[j];
+          const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = a.r + b.r - 1;
+          if (d > 0 && d < min){
+            const push = (min - d) / 2, nx = dx / d, ny = dy / d;
+            a.x -= nx * push; a.y -= ny * push * .8;
+            b.x += nx * push; b.y += ny * push * .8;
+            b.vy += .04; a.vy -= .01;
+          }
+        }
+    for (let i = coins.length - 1; i >= 0; i--){
+      const c = coins[i];
+      if (c.y > EDGE){
+        coins.splice(i, 1); fallen++;
+        const val = c.kind === 'gem' ? 30 : c.kind === 'star' ? 15 : 3;
+        reward += val;
+        $('#h-s').textContent = fallen; $('#h-r').textContent = reward;
+        beep(c.kind === 'coin' ? 990 : 1400, .12);
+        if (c.kind === 'gem') msg('💎 宝石掉下来啦！奖品 ' + addPrize() + ' 入收藏架，+' + val + ' 🪙');
+        else if (c.kind === 'star') msg('🌟 金币掉落 +' + val + ' 🪙');
+      }
+    }
+    if (tokens === 0 && t - lastDrop > 60 * 9) end();
+    draw(pusherY);
+  }
+  function draw(pusherY){
+    ctx.clearRect(0, 0, W, 400);
+    ctx.fillStyle = 'rgba(255,209,102,.14)'; ctx.fillRect(14, 120, W - 28, EDGE - 120);
+    ctx.fillStyle = '#ff5fa2'; ctx.fillRect(14, pusherY, W - 28, 16);
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('▼ 推 板 ▼', W / 2, pusherY + 12);
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(10, EDGE); ctx.lineTo(W - 10, EDGE); ctx.stroke();
+    ctx.fillStyle = '#ffd166'; ctx.fillText('掉 下 边 缘 就 是 你 的', W / 2, EDGE + 22);
+    for (const c of coins){
+      ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 7);
+      ctx.fillStyle = c.kind === 'gem' ? '#7df9ff' : c.kind === 'star' ? '#ffb703' : '#ffd166';
+      ctx.fill(); ctx.strokeStyle = 'rgba(120,72,0,.55)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = 'rgba(120,72,0,.8)'; ctx.font = 'bold 13px sans-serif';
+      ctx.fillText(c.kind === 'gem' ? '💎' : c.kind === 'star' ? '★' : '¥', c.x, c.y + 5);
+    }
+  }
+  draw(96);
+  every(16, step);
 };
 /* ---------- 启动 / 离线收益 ---------- */
 function init(){

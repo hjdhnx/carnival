@@ -1,14 +1,16 @@
 {
   "id": "io.github.hjdhnx.carnival",
   "name": "嘉年华",
-  "description": "嘉年华游乐园小游戏：摩天轮、过山车、旋转木马、碰碰车、套圈、射气球、抓娃娃、打地鼠、投篮，解锁设备、成就与离线收益。存档保存在本机。",
+  "description": "嘉年华游乐园小游戏：摩天轮、过山车、旋转木马、碰碰车、打弹珠、推币机、套圈、射气球、抓娃娃、打地鼠、投篮，解锁设备、成就与离线收益。存档保存在本机。",
   "developer": "hjdhnx",
-  "version": "1.0.0",
-  "versionCode": 1,
+  "version": "1.1.0",
+  "versionCode": 2,
   "sdk": 12,
   "minSdk": 26,
   "kind": "ui",
-  "category": ["tool"],
+  "category": [
+    "tool"
+  ],
   "entry": "io.github.hjdhnx.carnival.CarnivalModule",
   "icon": "assets/module-icon.png",
   "desktopRoute": "game"
