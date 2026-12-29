@@ -94,6 +94,11 @@ body {
   from { transform: translateY(70%) scale(0.8); }
   to { transform: translateY(0) scale(1); }
 }
+@keyframes fw-burst {
+  0% { transform: translate(-50%,-50%) scale(0.2); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(-50%,-50%) scale(1.5); opacity: 0; }
+}
 @keyframes twinkle {
   0%, 100% { opacity: 0.35; }
   50% { opacity: 1; }
@@ -108,6 +113,7 @@ body {
 .anim-shake { animation: shake-x 0.3s ease-in-out 2; }
 .anim-mole-up { animation: mole-up 0.12s ease-out; }
 .anim-twinkle { animation: twinkle 1.6s ease-in-out infinite; }
+.anim-fw-burst { animation: fw-burst 1.1s ease-out forwards; }
 
 @media (prefers-reduced-motion: reduce) {
   .anim-ride-spin, .anim-ride-bounce, .anim-ride-swing, .anim-ride-float,

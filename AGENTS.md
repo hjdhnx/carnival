@@ -4,7 +4,7 @@
 
 ## 架构
 
-- `client/` — 单一 React 源码（v1.2.2 起与鲸语同架构）：App/arcade/fruit/minigames UI、`game.ts` 数据逻辑与 VERSION 单一源、`save-adapter.ts` 存档适配（空间后端/VPM localStorage `carnival-save-v1`，兼容原生老档迁移）、`assets/banner.webp` 横幅。构建静态分离产物同时供 Muse 空间与 VPM，禁止第二套 UI、禁止人工双边同步，旧原生 JS 已删除不要复活。15 个设备。
+- `client/` — 单一 React 源码（v1.2.2 起与鲸语同架构）：App/arcade/fruit/minigames/rides UI（rides=6 台乘坐设施可玩玩法，v1.3.0）、`game.ts` 数据逻辑与 VERSION 单一源、`save-adapter.ts` 存档适配（空间后端/VPM localStorage `carnival-save-v1`，兼容原生老档迁移）、`assets/banner.webp` 横幅。构建静态分离产物同时供 Muse 空间与 VPM，禁止第二套 UI、禁止人工双边同步，旧原生 JS 已删除不要复活。15 个设备。
 - `module/` — 影视＋/鲸落影视 VPM 模块工程（WebView 承载游戏页，存档 DOM Storage 本机保存，模块 ID `io.github.hjdhnx.carnival`）。
 - `vodplus-sdk/` — 随仓 SDK（jar 以 base64 存，CI 还原）。
 - `client/build-vpm.mjs` — Bun 构建分离产物进模块 assets（入口 game.html 相对路径、IIFE 经典脚本、引用自检）；`tools/smoke.mjs` jsdom 真实加载冒烟（老存档+新玩家）。

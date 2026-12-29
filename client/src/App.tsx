@@ -12,6 +12,9 @@ import {
   type GameResult,
 } from "./minigames";
 import { CoinPusherGame, PinballGame } from "./arcade";
+import {
+  CarouselGame, CastleGame, CoasterGame, FerrisGame, HauntedGame, PirateGame,
+} from "./rides";
 import { FruitGame } from "./fruit";
 
 interface Toast { id: number; text: string }
@@ -178,6 +181,15 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
     }
   };
 
+  const mergeStats = (draft: Save, r: GameResult) => {
+    for (const [k, v] of Object.entries(r.statsMax ?? {})) {
+      draft.stats[k] = Math.max(draft.stats[k] ?? 0, v);
+    }
+    for (const [k, v] of Object.entries(r.statsAdd ?? {})) {
+      draft.stats[k] = (draft.stats[k] ?? 0) + v;
+    }
+  };
+
   const onGameFinish = (device: Device) => (r: GameResult) => {
     commit((draft, msgs) => {
       draft.plays += 1;
@@ -185,7 +197,29 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
       draft.earned += r.coins;
       draft.joy += r.joy;
       if (r.score > (draft.best[device.id] ?? 0)) draft.best[device.id] = r.score;
+      mergeStats(draft, r);
       for (const pid of r.prizes) addPrize(draft, msgs, pid);
+    });
+  };
+
+  // 乘坐设施（v1.3.0 起全部可玩）：买票扣费，结算按表现发金币/欢乐，
+  // 记录最高分与玩法统计，另有 12% 概率掉落奖品进收藏架
+  const onRideFinish = (device: Device) => (r: GameResult) => {
+    commit((draft, msgs) => {
+      draft.plays += 1;
+      draft.rides += 1;
+      draft.coins += r.coins;
+      draft.earned += r.coins;
+      draft.joy += r.joy;
+      if (r.score > (draft.best[device.id] ?? 0)) draft.best[device.id] = r.score;
+      mergeStats(draft, r);
+      for (const pid of r.prizes) addPrize(draft, msgs, pid);
+      if (Math.random() < 0.12) {
+        const unowned = PRIZES.filter((p) => !draft.collection.includes(p.id));
+        const pool = unowned.length > 0 ? unowned : PRIZES;
+        const prize = pool[Math.floor(Math.random() * pool.length)];
+        if (prize) addPrize(draft, msgs, prize.id);
+      }
     });
   };
 
@@ -371,7 +405,9 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                     <>
                       <p className="text-xs font-bold text-[var(--gold)]">
                         {d.kind === "ride"
-                          ? `🎟️ 票价 ${d.ticket} · 😊+${d.joy}`
+                          ? save.best[d.id] !== undefined
+                            ? `🎟️ 票价 ${d.ticket} · 🏅 最高分 ${save.best[d.id]}`
+                            : `🎟️ 票价 ${d.ticket} · 玩得好赚金币`
                           : save.best[d.id] !== undefined
                             ? `🏅 最高分 ${save.best[d.id]}`
                             : "🆓 免费玩，赚金币"}
@@ -381,13 +417,13 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                         onClick={() => openDevice(d)}
                         className="mt-2 w-full rounded-full bg-[var(--accent)] py-2.5 font-bold text-white shadow"
                       >
-                        {d.kind === "ride" ? "乘坐 🎢" : "开玩 🎮"}
+                        {d.kind === "ride" ? "乘坐游玩 🎢" : "开玩 🎮"}
                       </button>
                     </>
                   ) : (
                     <>
                       <p className="text-xs font-bold text-[var(--dim)]">
-                        {d.kind === "ride" ? `🎟️ 票价 ${d.ticket} · 😊+${d.joy}` : "小游戏赚金币"}
+                        {d.kind === "ride" ? `🎟️ 票价 ${d.ticket} · 可玩小游戏` : "小游戏赚金币"}
                       </p>
                       <button
                         type="button"
@@ -511,30 +547,13 @@ export function App({ saveAdapter }: { saveAdapter: SaveAdapter }) {
                 toast={toast}
               />
             ) : (
-              <RideBody
+              <RideGameBody
                 device={active}
                 coins={save.coins}
-                onRideStart={() =>
-                  commit((draft) => {
-                    draft.coins -= active.ticket;
-                    draft.plays += 1;
-                    draft.rides += 1;
-                  })
-                }
-                onRideDone={() => {
-                  commit((draft, msgs) => {
-                    draft.joy += active.joy;
-                    msgs.push(`😊 欢乐值 +${active.joy}！`);
-                    if (Math.random() < 0.12) {
-                      const unowned = PRIZES.filter((p) => !draft.collection.includes(p.id));
-                      const pool = unowned.length > 0 ? unowned : PRIZES;
-                      const prize = pool[Math.floor(Math.random() * pool.length)];
-                      if (prize) addPrize(draft, msgs, prize.id);
-                    }
-                  });
-                }}
+                best={save.best[active.id] ?? 0}
+                onStart={() => commit((draft) => { draft.coins -= active.ticket; })}
+                onFinish={onRideFinish(active)}
                 onClose={() => setActive(null)}
-                toast={toast}
               />
             )}
           </div>
@@ -657,110 +676,22 @@ function GameBody({ device, coins, onFinish, onClose, fruitSpend, fruitRefund, f
   }
 }
 
-function RideBody({
-  device, coins, onRideStart, onRideDone, onClose, toast,
-}: {
+function RideGameBody({ device, coins, best, onStart, onFinish, onClose }: {
   device: Device;
   coins: number;
-  onRideStart: () => void;
-  onRideDone: () => void;
+  best: number;
+  onStart: () => void;
+  onFinish: (r: GameResult) => void;
   onClose: () => void;
-  toast: (t: string) => void;
 }) {
-  const [phase, setPhase] = useState<"ready" | "riding" | "done">("ready");
-  const [progress, setProgress] = useState(0);
-  const [eventText, setEventText] = useState(device.events[0] ?? "");
-  const doneRef = useRef(false);
-
-  useEffect(() => {
-    if (phase !== "riding") return;
-    let pct = 0;
-    const iv = window.setInterval(() => {
-      pct = Math.min(100, pct + (90 / 4200) * 100);
-      setProgress(pct);
-      const idx = Math.min(device.events.length - 1, Math.floor(pct / (100 / device.events.length)));
-      setEventText(device.events[idx] ?? "");
-      if (pct >= 100) {
-        window.clearInterval(iv);
-        if (!doneRef.current) {
-          doneRef.current = true;
-          sfx("win");
-          onRideDone();
-        }
-        setPhase("done");
-      }
-    }, 90);
-    return () => window.clearInterval(iv);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase]);
-
-  const start = () => {
-    if (coins < device.ticket) {
-      sfx("fail");
-      toast(`🪙 金币不够买票（需 ${device.ticket}），先玩小游戏赚一点吧！`);
-      return;
-    }
-    sfx("coin");
-    onRideStart();
-    setPhase("riding");
-  };
-
-  return (
-    <div className="py-2 text-center">
-      <div
-        className={`mx-auto flex h-44 items-center justify-center text-[7rem] leading-none ${phase === "riding" ? device.anim : "anim-ride-float"}`}
-        aria-hidden
-      >
-        {device.emoji}
-      </div>
-      {phase === "ready" && (
-        <>
-          <p className="text-[var(--dim)]">{device.desc}</p>
-          <p className="mt-1 font-bold text-[var(--gold)]">🎟️ 票价 {device.ticket} 金币 · 😊 欢乐 +{device.joy}</p>
-          <p className="text-xs text-[var(--dim)]">乘坐还有小概率掉落奖品进收藏架 🎁</p>
-          <button
-            type="button"
-            onClick={start}
-            className="mt-4 rounded-full bg-[var(--accent)] px-10 py-3 text-lg font-bold text-white shadow-lg"
-          >
-            买票乘坐 🎟️
-          </button>
-        </>
-      )}
-      {phase === "riding" && (
-        <>
-          <p className="min-h-6 font-bold">{eventText}</p>
-          <div className="mx-auto mt-3 h-3.5 max-w-sm overflow-hidden rounded-full bg-black/40">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[var(--accent)] to-[var(--gold)] transition-all duration-100"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          <p className="mt-1 text-xs text-[var(--dim)]">乘坐中… {Math.round(progress)}%</p>
-        </>
-      )}
-      {phase === "done" && (
-        <div className="anim-pop-in">
-          <p className="text-lg font-black">🎉 乘坐结束，太好玩啦！</p>
-          <p className="mt-1 font-bold text-[var(--gold)]">😊 欢乐值 +{device.joy}</p>
-          <div className="mt-4 flex justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => { doneRef.current = false; setProgress(0); setPhase("ready"); }}
-              className="rounded-full bg-black/30 px-6 py-2.5 font-bold"
-            >
-              再坐一次
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full bg-[var(--accent)] px-8 py-2.5 font-bold text-white shadow"
-            >
-              回乐园
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  const props = { coins, ticket: device.ticket, best, onStart, onFinish, onClose };
+  switch (device.id) {
+    case "carousel": return <CarouselGame {...props} />;
+    case "ferris": return <FerrisGame {...props} />;
+    case "coaster": return <CoasterGame {...props} />;
+    case "pirate": return <PirateGame {...props} />;
+    case "haunted": return <HauntedGame {...props} />;
+    case "castle": return <CastleGame {...props} />;
+    default: return null;
+  }
 }

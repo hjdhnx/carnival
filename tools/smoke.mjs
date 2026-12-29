@@ -5,7 +5,9 @@
 //    coins/joy/earned/plays/unlocked 对象/best/prizes emoji 计数/ach/last，
 //    设备 id whack/pusher）载入后界面完整、15 台设备卡、版本号徽标、
 //    老档金币原样显示、存档被迁移写回新格式，零报错——老档延续不重置；
-// 2) 无存档新玩家看到初始乐园（150 金币、开放 3/15）。
+// 2) 无存档新玩家看到初始乐园（150 金币、开放 3/15）；
+// 3) v1.3.0：版本断言、新成就与 6 台乘坐设施玩法文案在场，鬼屋真点击
+//    宝藏能收集（手电探险可玩性回归）。
 // 任一不过 exit 非零，CI 不许带病打包。用法：node tools/smoke.mjs [产物目录]
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -90,6 +92,7 @@ async function loadPage(seedSave) {
 }
 
 const problems = [];
+if (info.version !== "1.3.0") problems.push(`build-info 版本应为 1.3.0，实际 ${info.version}`);
 // 原生 JS 老档：whack/pusher 旧 id、prizes 按 emoji 计数、ach 旧 id、
 // last 刚过不久（<5 分钟不触发离线收益，金币数可精确断言）
 const oldSave = {
@@ -120,6 +123,16 @@ if (!migrated || !Array.isArray(migrated.unlocked) ||
   problems.push(`迁移写回金币应为 4321，实际 ${migrated.coins}`);
 }
 
+for (const name of ["节拍大师", "过山车车神", "鬼屋探险家", "烟花指挥官", "全园游乐王"]) {
+  if (!veteran.text.includes(name)) problems.push(`界面缺新成就「${name}」`);
+}
+for (const hint of ["节拍圈收缩时点击", "星星进取景框时拍照", "左右变道躲障碍", "摆动指针进绿色区", "手电找宝藏", "看准时机发射烟花"]) {
+  if (!veteran.text.includes(hint)) problems.push(`界面缺乘坐设施玩法说明「${hint}」`);
+}
+if (!migrated || typeof migrated.stats !== "object" || migrated.stats === null) {
+  problems.push("迁移写回存档缺 stats 字段（v1.3.0 玩法统计）");
+}
+
 const fresh = await loadPage(null);
 console.log(`新玩家: cards=${fresh.cardCount} buttons=${fresh.buttonCount} empty=${fresh.emptyCount} errors=${fresh.errors.length}`);
 if (fresh.errors.length) problems.push(`新玩家载入报错: ${fresh.errors.join(" | ")}`);
@@ -127,9 +140,57 @@ if (fresh.cardCount !== 15) problems.push(`新玩家设备卡应为 15 张，实
 if (!fresh.text.includes("已开放 3/15")) problems.push("新玩家未看到初始开放 3/15");
 if (!fresh.text.includes("150")) problems.push("新玩家初始金币 150 未显示");
 
+// 鬼屋可玩性：富存档解锁全部，点开鬼屋买票，逐个点宝藏（先 pointerdown
+// 移手电照亮、再 click 收集），断言宝藏计数增长且零报错
+{
+  const errors = [];
+  const vc = new VirtualConsole();
+  vc.on("jsdomError", (e) => { if (!/Not implemented/.test(e.message)) errors.push(e.message); });
+  const rich = {
+    rev: 1, coins: 99999, joy: 0, earned: 0, plays: 0, rides: 0, rewardedLevel: 1,
+    unlocked: ["carousel","mole","balloon","ring","claw","basket","bumper","pinball","ferris","coinpusher","coaster","fruit","pirate","haunted","castle"],
+    best: {}, collection: [], achievements: [], stats: {}, lastSeen: Date.now(), muted: true,
+  };
+  const dom = await JSDOM.fromURL(`${base}/game.html`, {
+    resources: "usable", runScripts: "dangerously", pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(window) {
+      window.addEventListener("error", (e) => errors.push(e.message));
+      window.localStorage.setItem("carnival-save-v1", JSON.stringify(rich));
+      window.HTMLCanvasElement.prototype.getContext = () => null;
+      window.scrollTo = () => {};
+      if (!window.matchMedia)
+        window.matchMedia = () => ({ matches: false, addEventListener() {}, addListener() {} });
+    },
+  });
+  const doc = dom.window.document;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const deadline = Date.now() + 15000;
+  while (doc.querySelectorAll("article").length < 15 && Date.now() < deadline) await wait(250);
+  const rideButtons = [...doc.querySelectorAll("button")].filter((b) => b.textContent.includes("乘坐游玩"));
+  rideButtons[4]?.click(); // 鬼屋是第 5 台乘坐设施
+  await wait(400);
+  const buy = [...doc.querySelectorAll("button")].find((b) => b.textContent.includes("买票乘坐"));
+  if (!buy) problems.push("鬼屋弹窗缺买票按钮");
+  buy?.click();
+  await wait(500);
+  for (const name of ["宝藏蓝宝石", "宝藏小皇冠", "宝藏金钥匙", "宝藏珍珠链", "宝藏古董花瓶"]) {
+    const btn = [...doc.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === name);
+    if (!btn) { problems.push(`鬼屋缺宝藏按钮「${name}」`); continue; }
+    btn.dispatchEvent(new dom.window.MouseEvent("pointerdown", { bubbles: true, clientX: 180, clientY: 300 }));
+    await wait(250);
+    btn.click();
+    await wait(250);
+  }
+  const text = doc.body.textContent ?? "";
+  console.log(`鬼屋试玩: errors=${errors.length} 结算=${/找齐全部宝藏|收获满满|摸到几件/.test(text)}`);
+  if (errors.length) problems.push(`鬼屋试玩报错: ${errors.join(" | ")}`);
+  if (!text.includes("找齐全部宝藏")) problems.push("鬼屋点齐 5 件宝藏未触发找齐结算");
+  dom.window.close();
+}
+
 server.close();
 if (problems.length) {
   for (const p of problems) console.error(`smoke 失败: ${p}`);
   process.exit(1);
 }
-console.log("smoke 全过：老档迁移延续、15 设备卡、版本徽标、零报错、按钮有标签");
+console.log("smoke 全过：v1.3.0、老档迁移延续、15 设备卡、新成就、鬼屋可玩、零报错、按钮有标签");

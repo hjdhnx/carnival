@@ -8,6 +8,8 @@ export interface GameResult {
   joy: number;
   prizes: string[];
   label: string;
+  statsMax?: Record<string, number>; // 纪录型统计（取大合并，如木马最高连击）
+  statsAdd?: Record<string, number>; // 累计型统计（相加合并，如烟花大秀次数）
 }
 
 export interface GameProps {
@@ -36,7 +38,8 @@ export function Hud({ items }: { items: [string, string][] }) {
   );
 }
 
-export function DonePanel({ result, onClose }: { result: GameResult; onClose: () => void }) {
+export function DonePanel({ result, onClose, best }: { result: GameResult; onClose: () => void; best?: number }) {
+  const isRecord = best !== undefined && result.score > best;
   return (
     <div className="anim-pop-in py-4 text-center">
       <div className="text-6xl">🎉</div>
@@ -44,6 +47,11 @@ export function DonePanel({ result, onClose }: { result: GameResult; onClose: ()
       <p className="mt-1 text-[var(--dim)]">
         得分 {result.score} · 🪙 +{result.coins} · 😊 +{result.joy}
       </p>
+      {best !== undefined && (
+        <p className="mt-1 font-bold text-[var(--gold)]">
+          {isRecord ? `🏆 新纪录！最高分 ${result.score}` : `🏅 最高分 ${Math.max(best, result.score)}`}
+        </p>
+      )}
       {result.prizes.length > 0 && (
         <p className="mt-1 text-2xl">
           {result.prizes.map((id) => PRIZES.find((p) => p.id === id)?.emoji ?? "🎁").join(" ")}
@@ -60,17 +68,22 @@ export function DonePanel({ result, onClose }: { result: GameResult; onClose: ()
   );
 }
 
-export function StartPanel({ emoji, hint, onStart }: { emoji: string; hint: string; onStart: () => void }) {
+export function StartPanel({ emoji, hint, onStart, anim, note, startLabel, disabled }: {
+  emoji: string; hint: string; onStart: () => void;
+  anim?: string; note?: string; startLabel?: string; disabled?: boolean;
+}) {
   return (
     <div className="py-6 text-center">
-      <div className="anim-ride-float text-7xl">{emoji}</div>
+      <div className={`${anim || "anim-ride-float"} text-7xl`}>{emoji}</div>
       <p className="mx-auto mt-3 max-w-xs text-[var(--dim)]">{hint}</p>
+      {note && <p className="mt-2 font-bold text-[var(--gold)]">{note}</p>}
       <button
         type="button"
+        disabled={disabled}
         onClick={() => { sfx("click"); onStart(); }}
-        className="mt-5 rounded-full bg-[var(--accent)] px-10 py-3 text-lg font-bold text-white shadow-lg"
+        className="mt-5 rounded-full bg-[var(--accent)] px-10 py-3 text-lg font-bold text-white shadow-lg disabled:opacity-40"
       >
-        开始游戏
+        {startLabel ?? "开始游戏"}
       </button>
     </div>
   );

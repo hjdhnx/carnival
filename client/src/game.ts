@@ -6,7 +6,7 @@
 // 改版只改这一处。存档落点差异收敛到 save-adapter.ts（空间=后端 DB，
 // VPM=localStorage 老 key），App 不 import 空间 SDK。
 
-export const VERSION = "1.2.2";
+export const VERSION = "1.3.0";
 
 export type DeviceKind = "ride" | "game";
 
@@ -27,7 +27,7 @@ export const DEVICES: Device[] = [
   {
     id: "carousel", name: "旋转木马", emoji: "🎠", kind: "ride",
     unlockCost: 0, ticket: 5, joy: 10, anim: "anim-ride-bounce",
-    desc: "坐上小木马转圈圈", events: ["木马随着音乐上下起伏 🎵", "彩灯在头顶一闪一闪 ✨", "风里有棉花糖的甜味 🍭", "旁边的小朋友朝你挥手 👋"],
+    desc: "节拍圈收缩时点击，20拍连击", events: ["木马随着音乐上下起伏 🎵", "彩灯在头顶一闪一闪 ✨", "风里有棉花糖的甜味 🍭", "旁边的小朋友朝你挥手 👋"],
   },
   {
     id: "mole", name: "打地鼠", emoji: "🐹", kind: "game",
@@ -67,7 +67,7 @@ export const DEVICES: Device[] = [
   {
     id: "ferris", name: "摩天轮", emoji: "🎡", kind: "ride",
     unlockCost: 1200, ticket: 30, joy: 80, anim: "anim-ride-spin",
-    desc: "升到最高处看夜景", events: ["座舱慢慢升上夜空 🌙", "整个乐园的灯都在脚下 ✨", "最高处能看到远处的河 🌉", "烟花在窗外绽开 🎆"],
+    desc: "座舱转动，星星进取景框时拍照", events: ["座舱慢慢升上夜空 🌙", "整个乐园的灯都在脚下 ✨", "最高处能看到远处的河 🌉", "烟花在窗外绽开 🎆"],
   },
   {
     id: "coinpusher", name: "推币机", emoji: "🪙", kind: "game",
@@ -77,7 +77,7 @@ export const DEVICES: Device[] = [
   {
     id: "coaster", name: "过山车", emoji: "🎢", kind: "ride",
     unlockCost: 2000, ticket: 50, joy: 150, anim: "anim-ride-bounce",
-    desc: "俯冲尖叫过山车", events: ["爬坡中……心跳加速 💓", "俯冲啦——啊啊啊！😱", "连续两个大弯道 🌀", "冲进隧道又飞出来 🚀"],
+    desc: "左右变道躲障碍吃金币", events: ["爬坡中……心跳加速 💓", "俯冲啦——啊啊啊！😱", "连续两个大弯道 🌀", "冲进隧道又飞出来 🚀"],
   },
   {
     id: "fruit", name: "水果机", emoji: "🍎", kind: "game",
@@ -87,17 +87,17 @@ export const DEVICES: Device[] = [
   {
     id: "pirate", name: "海盗船", emoji: "🚢", kind: "ride",
     unlockCost: 3200, ticket: 70, joy: 220, anim: "anim-ride-swing",
-    desc: "荡到天上去的海盗船", events: ["船身越荡越高 🌊", "失重感来了——🙀", "船长在桅杆上大笑 🏴‍☠️", "海风呼呼地吹 💨"],
+    desc: "摆动指针进绿色区时锁定", events: ["船身越荡越高 🌊", "失重感来了——🙀", "船长在桅杆上大笑 🏴‍☠️", "海风呼呼地吹 💨"],
   },
   {
     id: "haunted", name: "鬼屋", emoji: "👻", kind: "ride",
     unlockCost: 5000, ticket: 90, joy: 320, anim: "anim-ride-float",
-    desc: "小心身后……", events: ["走廊深处传来脚步声 👣", "画框里的人眨了眨眼 🖼️", "一只小幽灵飘过去 👻", "出口的光！得救啦 🌟"],
+    desc: "手电找宝藏，点退幽灵", events: ["走廊深处传来脚步声 👣", "画框里的人眨了眨眼 🖼️", "一只小幽灵飘过去 👻", "出口的光！得救啦 🌟"],
   },
   {
     id: "castle", name: "城堡烟花秀", emoji: "🏰", kind: "ride",
     unlockCost: 8000, ticket: 120, joy: 450, anim: "anim-ride-float",
-    desc: "压轴的城堡烟花秀", events: ["城堡亮起金色的光 🏰", "第一朵烟花升空 🎆", "爱心烟花在夜空绽放 💖", "全场一起欢呼 🎉"],
+    desc: "看准时机发射烟花，连对大秀", events: ["城堡亮起金色的光 🏰", "第一朵烟花升空 🎆", "爱心烟花在夜空绽放 💖", "全场一起欢呼 🎉"],
   },
 ];
 
@@ -132,6 +132,7 @@ export interface Save {
   rides: number;
   earned: number; // 累计赚金币
   rewardedLevel: number;
+  stats: Record<string, number>; // 新玩法纪录（木马连击/鬼屋通关/烟花大秀次数等，v1.3.0）
   lastSeen: number;
   muted: boolean;
 }
@@ -149,6 +150,7 @@ export function initialSave(rev = 0): Save {
     rides: 0,
     earned: 0,
     rewardedLevel: 1,
+    stats: {},
     lastSeen: Date.now(),
     muted: false,
   };
@@ -197,6 +199,16 @@ function sanitizeBest(raw: unknown): Record<string, number> {
     }
   }
   return best;
+}
+
+function sanitizeStats(raw: unknown): Record<string, number> {
+  const stats: Record<string, number> = {};
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+      if (typeof v === "number" && Number.isFinite(v)) stats[k] = Math.max(0, Math.floor(v));
+    }
+  }
+  return stats;
 }
 
 export interface ParsedSave {
@@ -278,6 +290,7 @@ export function parseSave(data: string | null): ParsedSave {
       earned: Math.max(0, Math.floor(num(raw.earned, 0))),
       // 老档升级奖励已在原生版发过，按当前等级对齐防迁移后重复发
       rewardedLevel: Math.max(1, Math.floor(num(raw.rewardedLevel, levelOf(joy)))),
+      stats: sanitizeStats(raw.stats),
       lastSeen: num(raw.lastSeen ?? raw.last, Date.now()),
       muted: raw.muted === true,
     },
@@ -304,6 +317,11 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "earned1000", name: "小有积蓄", emoji: "🪙", desc: "累计赚 1000 金币", reward: 100, progress: (s) => [s.earned, 1000] },
   { id: "earned10000", name: "金币大亨", emoji: "💰", desc: "累计赚 10000 金币", reward: 800, progress: (s) => [s.earned, 10000] },
   { id: "collect10", name: "收藏大师", emoji: "🏆", desc: "集齐 10 件奖品", reward: 800, progress: (s) => [s.collection.length, 10] },
+  { id: "carouselCombo", name: "节拍大师", emoji: "🎠", desc: "旋转木马打出 12 连击", reward: 200, progress: (s) => [s.stats.carouselCombo ?? 0, 12] },
+  { id: "coasterScore", name: "过山车车神", emoji: "🎢", desc: "过山车单局得分达到 400", reward: 300, progress: (s) => [s.best.coaster ?? 0, 400] },
+  { id: "hauntedClear", name: "鬼屋探险家", emoji: "👻", desc: "鬼屋一局找齐全部宝藏", reward: 300, progress: (s) => [s.stats.hauntedClear ?? 0, 1] },
+  { id: "fireworkShow", name: "烟花指挥官", emoji: "🎆", desc: "触发 3 次满天烟花大秀", reward: 300, progress: (s) => [s.stats.fireworkShows ?? 0, 3] },
+  { id: "rides30", name: "全园游乐王", emoji: "🎡", desc: "乘坐游玩设施 30 次", reward: 400, progress: (s) => [s.rides, 30] },
 ];
 
 // ---------- WebAudio 合成音效 ----------
@@ -334,7 +352,7 @@ function tone(freq: number, dur: number, type: OscillatorType, delay = 0, vol = 
   }
 }
 
-export type Sfx = "click" | "hit" | "pop" | "coin" | "win" | "fail" | "unlock" | "throw" | "tick";
+export type Sfx = "click" | "hit" | "pop" | "coin" | "win" | "fail" | "unlock" | "throw" | "tick" | "shutter" | "boom" | "ghost" | "crash";
 
 export function sfx(name: Sfx) {
   switch (name) {
@@ -347,6 +365,10 @@ export function sfx(name: Sfx) {
     case "unlock": [392, 523, 659, 784].forEach((f, i) => tone(f, 0.16, "triangle", i * 0.09, 0.12)); break;
     case "throw": tone(500, 0.14, "sine", 0, 0.1); tone(900, 0.12, "sine", 0.08, 0.08); break;
     case "tick": tone(1500, 0.03, "square", 0, 0.025); break;
+    case "shutter": tone(2000, 0.04, "square", 0, 0.08); tone(900, 0.06, "square", 0.05, 0.08); break;
+    case "boom": tone(120, 0.35, "sine", 0, 0.2); tone(70, 0.45, "triangle", 0.03, 0.16); tone(1800, 0.12, "sine", 0.08, 0.05); break;
+    case "ghost": tone(900, 0.3, "sine", 0, 0.07); tone(620, 0.35, "sine", 0.18, 0.07); break;
+    case "crash": tone(180, 0.2, "sawtooth", 0, 0.1); tone(90, 0.28, "square", 0.05, 0.09); break;
   }
 }
 
