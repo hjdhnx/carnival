@@ -9,3 +9,9 @@ assets/banner.webp
 module/src/main/assets/style.css
 module/src/main/assets/js/
 module/src/main/assets/assets/
+
+# 单源码 React（v1.2.2 起）
+node_modules/
+client/dist-vpm/
+!client/src/assets/banner.webp
+module/src/main/assets/

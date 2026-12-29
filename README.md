@@ -4,7 +4,7 @@
 
 - **15 个设备**：旋转木马、打地鼠、射气球、套圈、抓娃娃、投篮、碰碰车、打弹珠、推币机、水果机、摩天轮、过山车、海盗船、鬼屋、城堡烟花秀
 - **玩法**：小游戏赚金币 → 解锁新设备 → 乘坐设施涨欢乐值升级；奖品收藏架、10 个成就、离线门票收益
-- **形态**：零依赖原生 JS 单文件 Web 游戏（`index.html` + `style.css` + `js/`），存档 localStorage 本机保存
-- **VPM 模块**：`module/` 为影视＋/鲸落影视扩展模块工程（WebView 承载单文件游戏），GitHub CI 构建发布到 Release，产物 `carnival-v<版本>-any.vpm`
+- **形态**：单一 React 源码（`client/`）构建静态分离产物（html/css/js/img），同时供 Muse 空间与 VPM 模块，两边同源同版；存档空间走后端、VPM 走 localStorage 本机保存
+- **VPM 模块**：`module/` 为影视＋/鲸落影视扩展模块工程（WebView 加载分离产物），GitHub CI 构建发布到 Release，产物 `carnival-v<版本>-any.vpm`
 
-美术：Q 版卡通（AI 生成横幅与图标，横幅压缩后以 data URI 内嵌 `js/banner.js`）。
+美术：Q 版卡通（AI 生成横幅与图标，横幅为独立图片文件 `client/src/assets/banner.webp`）。

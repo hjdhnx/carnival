@@ -1,0 +1,115 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+/* 嘉年华夜景：不分系统深浅色，永远是夜晚的游乐园 */
+:root {
+  color-scheme: dark;
+  --bg: #141033;
+  --surface: #241a4d;
+  --surface2: #2e2160;
+  --text: #fff7ea;
+  --dim: #b9aede;
+  --border: #45347e;
+  --accent: #ff6b9d;
+  --on-accent: #ffffff;
+  --gold: #ffd166;
+  --mint: #4ecdc4;
+  --radius: 18px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface2);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+body {
+  font-family: ui-rounded, "Baloo 2", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", system-ui, sans-serif;
+  background:
+    radial-gradient(1px 1px at 12% 8%, #ffffff88 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 78% 4%, #ffffff66 50%, transparent 51%),
+    radial-gradient(1px 1px at 45% 14%, #ffd16688 50%, transparent 51%),
+    radial-gradient(1px 1px at 92% 18%, #ffffff55 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 28% 22%, #ffffff44 50%, transparent 51%),
+    linear-gradient(180deg, #141033 0%, #1b1245 55%, #241453 100%);
+  background-attachment: fixed;
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+  }
+}
+
+@keyframes ride-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes ride-bounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-26px) scale(1.04); }
+  55% { transform: translateY(4px) scale(0.97); }
+  75% { transform: translateY(-12px) scale(1.02); }
+}
+@keyframes ride-swing {
+  0%, 100% { transform: rotate(-16deg); }
+  50% { transform: rotate(16deg); }
+}
+@keyframes ride-float {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-14px) rotate(3deg); }
+}
+@keyframes pop-in {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes toast-in {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+@keyframes mole-up {
+  from { transform: translateY(70%) scale(0.8); }
+  to { transform: translateY(0) scale(1); }
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+.anim-ride-spin { animation: ride-spin 5s linear infinite; }
+.anim-ride-bounce { animation: ride-bounce 1.1s ease-in-out infinite; }
+.anim-ride-swing { animation: ride-swing 1.6s ease-in-out infinite; transform-origin: 50% 0%; }
+.anim-ride-float { animation: ride-float 2.4s ease-in-out infinite; }
+.anim-pop-in { animation: pop-in 0.25s ease-out; }
+.anim-toast-in { animation: toast-in 0.25s ease-out; }
+.anim-shake { animation: shake-x 0.3s ease-in-out 2; }
+.anim-mole-up { animation: mole-up 0.12s ease-out; }
+.anim-twinkle { animation: twinkle 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-ride-spin, .anim-ride-bounce, .anim-ride-swing, .anim-ride-float,
+  .anim-twinkle { animation: none; }
+}
