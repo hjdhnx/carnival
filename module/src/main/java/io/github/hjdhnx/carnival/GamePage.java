@@ -1,5 +1,6 @@
-/* 游戏页：WebView 承载随包单文件游戏，存档走 DOM Storage 本机保存。
- * 模块 assets 不会合并进宿主 APK 的 android_asset，需从模块包目录读取。 */
+/* 游戏页：WebView 承载随包分离文件游戏（html/css/js/图片），存档走 DOM Storage 本机保存。
+ * 模块 assets 不会合并进宿主 APK 的 android_asset，需从模块包目录读取/解包。
+ * 入口仍为 game.html（路径不变，老存档兼容），相对路径引用同目录资源。 */
 package io.github.hjdhnx.carnival;
 
 import android.annotation.SuppressLint;
@@ -17,6 +18,7 @@ import com.fongmi.vodplus.module.PageHost;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.util.Enumeration;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -30,25 +32,36 @@ public final class GamePage implements ModulePage {
 
     @Override public String title() { return "嘉年华"; }
 
-    /** 定位随包 game.html：优先模块资产目录，其次从模块包内解出。 */
+    /** 定位入口 game.html：资产目录已有分离文件则直接用，否则把包内 assets/ 全部解到数据目录。 */
     private File gameFile() {
         if (env == null) return null;
-        File[] candidates = {
-                new File(env.assetsDirectory(), "game.html"),
-                new File(env.assetsDirectory(), "assets/game.html")
-        };
-        for (File f : candidates) if (f.isFile()) return f;
+        File direct = new File(env.assetsDirectory(), "game.html");
+        if (direct.isFile() && new File(env.assetsDirectory(), "js/game.js").isFile()) return direct;
         try (ZipFile zip = new ZipFile(env.archive())) {
-            ZipEntry entry = zip.getEntry("assets/game.html");
-            if (entry == null) return null;
-            File out = new File(env.dataDirectory(), "game.html");
-            try (InputStream in = zip.getInputStream(entry);
-                 FileOutputStream os = new FileOutputStream(out)) {
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            File base = env.dataDirectory();
+            String basePath = base.getCanonicalPath();
+            boolean found = false;
+            Enumeration<? extends ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                String name = entry.getName();
+                if (!name.startsWith("assets/") || entry.isDirectory()) continue;
+                String rel = name.substring("assets/".length());
+                if (rel.isEmpty() || rel.equals("module-icon.png")) continue;
+                File out = new File(base, rel);
+                if (!out.getCanonicalPath().startsWith(basePath + File.separator)) continue; // 防路径穿越
+                File parent = out.getParentFile();
+                if (parent != null) parent.mkdirs();
+                try (InputStream in = zip.getInputStream(entry);
+                     FileOutputStream os = new FileOutputStream(out)) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                }
+                if (rel.equals("game.html")) found = true;
             }
-            return out;
+            File game = new File(base, "game.html");
+            return found && game.isFile() ? game : null;
         } catch (Exception e) {
             env.host().log(env.moduleId(), "读取游戏文件失败: " + e.getClass().getSimpleName());
             return null;

@@ -5,3 +5,7 @@ module/src/main/assets/module-icon.png
 vodplus-sdk/dist/*.jar
 vodplus-sdk/tools/*.jar
 vodplus-sdk/dist/wrapper/*.jar
+assets/banner.webp
+module/src/main/assets/style.css
+module/src/main/assets/js/
+module/src/main/assets/assets/

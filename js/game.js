@@ -681,7 +681,6 @@ GAMES.fruit = r => {
 /* ---------- 启动 / 离线收益 ---------- */
 function init(){
   document.body.insertAdjacentHTML('beforeend', '<div id="toast"></div>');
-  if (window.BANNER) $('#banner').src = window.BANNER;
   const mins = Math.min((Date.now() - (S.last || Date.now())) / 60000, 480);
   const open = Object.keys(S.unlocked).length;
   const offline = Math.floor(mins / 10) * open * 3;
